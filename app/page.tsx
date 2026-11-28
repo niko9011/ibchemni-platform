@@ -7,7 +7,7 @@ const links = [
   ["Question Hub", "/questions", "Ask any IB Chemistry question — answered by IB chem Ni."],
   ["IA Programme", "/ia", "The complete Internal Assessment series with draft feedback."],
   ["About & Reviews", "/about", "Meet IB chem Ni and read student and parent experiences."],
-  ["Course Login", "/login", "Enter purchased chapter courses."]
+  ["Video Tutor Courses", "/login", "Log in to open your purchased chapter courses: videos and handouts."]
 ];
 
 export default function HomePage() {
