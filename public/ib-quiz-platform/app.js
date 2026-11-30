@@ -855,7 +855,7 @@ function renderTLHome() {
     ${accBar}
     <div class="listhead">Topical Learning · interactive courses</div>
     ${cards}
-    <div class="footnote">Each course is a full self-study unit: fill-in concept builders, worked examples from the Cambridge Coursebook with instant feedback, practice sets, checkpoint quizzes and free-hand sketching with Apple Pencil.${ENTRY ? "" : `<br><a class="tlink" href="teacher.html">Teacher view</a>`}</div>
+    <div class="footnote">Each course is a full self-study unit: fill-in concept builders, worked examples from the Cambridge Coursebook with instant feedback, practice sets, checkpoint quizzes and free-hand sketching with Apple Pencil.</div>
   </main>`;
 }
 
@@ -995,7 +995,7 @@ function renderHome() {
     ${accBar}
     <div class="listhead">${heading}${hasBank ? ` · ${total} questions` : ""}</div>
     ${cards}${emptyCard}
-    <div class="footnote">Every question keeps its original diagram or structure, so figures stay exact. Your score is shown immediately after submission, with the correct answer for each question.${ENTRY ? "" : `<br><a class="tlink" href="teacher.html">Teacher view</a>`}</div>
+    <div class="footnote">Every question keeps its original diagram or structure, so figures stay exact. Your score is shown immediately after submission, with the correct answer for each question.</div>
   </main>`;
 }
 
