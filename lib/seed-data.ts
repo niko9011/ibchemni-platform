@@ -1,22 +1,36 @@
+import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { PrismaClient, ResourceType } from "@prisma/client";
 import { chapterProducts, productId, sectionTitles } from "@/lib/products";
+import { KNOWN_DEFAULT_PASSWORD, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
 
-export async function seedInitialData(prisma: PrismaClient) {
-  await seedTeacher(prisma);
+export type TeacherSeedResult = { created: boolean; generatedPassword: string | null };
+
+export async function seedInitialData(prisma: PrismaClient): Promise<TeacherSeedResult> {
+  const teacher = await seedTeacher(prisma);
   await seedProducts(prisma);
+  return teacher;
 }
 
-export async function seedTeacher(prisma: PrismaClient) {
-  const teacherEmail = process.env.TEACHER_EMAIL || "ibchemistryni@163.com";
-  const teacherPassword = process.env.TEACHER_PASSWORD || "change-this-password";
-  const passwordHash = await bcrypt.hash(teacherPassword, 8);
+/* Creates the teacher account once. It never changes the password of an account that already exists:
+   the earlier version rewrote it with TEACHER_PASSWORD — or with the public default whenever that was
+   not set — each time /api/setup was re-run, so anyone holding the setup token could take the
+   teacher's place. The teacher changes the password on /admin.
+   Returns a generated password only when the account was created and TEACHER_PASSWORD is missing or
+   is the public default; it is meant to be shown to the teacher once. */
+export async function seedTeacher(prisma: PrismaClient): Promise<TeacherSeedResult> {
+  const teacherEmail = (process.env.TEACHER_EMAIL || "ibchemistryni@163.com").trim().toLowerCase();
+  const existing = await prisma.user.findUnique({ where: { email: teacherEmail }, select: { id: true } });
+  if (existing) return { created: false, generatedPassword: null };   // an existing account of this address is left exactly as it is
 
-  await prisma.user.upsert({
-    where: { email: teacherEmail },
-    update: { passwordHash, role: "TEACHER", name: "IB chem Ni" },
-    create: { email: teacherEmail, passwordHash, role: "TEACHER", name: "IB chem Ni" }
-  });
+  const configured = (process.env.TEACHER_PASSWORD || "").trim();
+  const generatedPassword = configured.length >= MIN_PASSWORD_LENGTH && configured !== KNOWN_DEFAULT_PASSWORD
+    ? null
+    : randomBytes(18).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const passwordHash = await bcrypt.hash(generatedPassword || configured, 8);
+
+  await prisma.user.create({ data: { email: teacherEmail, passwordHash, role: "TEACHER", name: "IB chem Ni" } });
+  return { created: true, generatedPassword };
 }
 
 const periodicTrendVideos = [

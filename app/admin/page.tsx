@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage({
   searchParams
 }: {
-  searchParams?: { videoSaved?: string; videoError?: string; unlockFailed?: string };
+  searchParams?: { videoSaved?: string; videoError?: string; unlockFailed?: string; password?: string };
 }) {
   const teacher = await requireTeacher();
   if (!teacher) redirect("/login");
@@ -81,6 +81,17 @@ export default async function AdminPage({
   const unlockGroups = Array.from(new Set(UNLOCK_ITEMS.map((item) => item.group)));
   const scoreText = (score: number, total: number) => `${marksText(score, total)} · ${percentText(score, total)}`;
 
+  /* what /api/auth/password reported through ?password=… */
+  const passwordNotes: Record<string, { tone: string; text: string }> = {
+    changed: { tone: "bg-green-50 text-green-700", text: "Password changed. Use it the next time you sign in." },
+    "wrong-current": { tone: "bg-red-50 text-red-700", text: "That is not your current password." },
+    short: { tone: "bg-red-50 text-red-700", text: "Use at least 10 characters." },
+    obvious: { tone: "bg-red-50 text-red-700", text: "Choose a password that is not your email address, your current password or the old default one." },
+    mismatch: { tone: "bg-red-50 text-red-700", text: "The two new passwords do not match." },
+    "signed-out": { tone: "bg-red-50 text-red-700", text: "Your session had ended. Sign in again to change the password." }
+  };
+  const passwordNote = passwordNotes[String(searchParams?.password || "")];
+
   return (
     <main className="mx-auto max-w-7xl px-5 py-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -93,6 +104,30 @@ export default async function AdminPage({
           <button className="rounded-full border border-blue/20 bg-white px-5 py-3 text-sm font-bold text-muted">Logout</button>
         </form>
       </div>
+
+      <section className="mt-10 rounded-[2rem] card p-6">
+        <p className="text-sm font-bold uppercase tracking-[0.16em] text-blue">Teacher account</p>
+        <h2 className="mt-2 text-2xl font-semibold text-ink">Change your password</h2>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
+          Signed in as {teacher.email}. Only this account opens the admin pages, and this password can be changed only from here — not through the setup address of the site.
+        </p>
+        {passwordNote ? <p className={`mt-4 rounded-2xl p-4 text-sm font-semibold ${passwordNote.tone}`}>{passwordNote.text}</p> : null}
+        <form action="/api/auth/password" method="post" className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+          <label className="text-xs font-bold text-muted">
+            Current password
+            <input type="password" name="current" autoComplete="current-password" required className="mt-1 block min-h-12 w-full rounded-full border border-blue/20 bg-white px-4 text-sm font-normal text-ink" />
+          </label>
+          <label className="text-xs font-bold text-muted">
+            New password (10 characters or more)
+            <input type="password" name="next" autoComplete="new-password" required minLength={10} className="mt-1 block min-h-12 w-full rounded-full border border-blue/20 bg-white px-4 text-sm font-normal text-ink" />
+          </label>
+          <label className="text-xs font-bold text-muted">
+            Repeat new password
+            <input type="password" name="repeat" autoComplete="new-password" required className="mt-1 block min-h-12 w-full rounded-full border border-blue/20 bg-white px-4 text-sm font-normal text-ink" />
+          </label>
+          <button className="min-h-12 rounded-full bg-blue px-6 text-sm font-bold text-white">Change password</button>
+        </form>
+      </section>
 
       <section className="mt-10 rounded-[2rem] card p-6">
         <p className="text-sm font-bold uppercase tracking-[0.16em] text-blue">Practice</p>

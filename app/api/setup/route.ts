@@ -1,5 +1,7 @@
+import { createHash, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { prisma as sharedPrisma } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth";
 import {
   organizeHlPeriodicTrendContent,
@@ -201,32 +203,41 @@ function normalizeSetupToken(value: string | null | undefined) {
   return trimmed;
 }
 
+/* The setup token is compared without revealing how long it is or whether one is configured. */
+function setupTokenMatches(given: string | null | undefined) {
+  const expected = normalizeSetupToken(process.env.SETUP_TOKEN);
+  if (expected.length < 16) return false;                       // a short token is not accepted
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(expected), digest(normalizeSetupToken(given)));
+}
+
+/* The token only opens the setup for a brand-new database, i.e. while there is no teacher account.
+   Once the teacher exists it is worthless — a leaked token must never be a way back into the teacher
+   account — and only the signed-in teacher can run setup steps. */
+async function setupTokenStillUsable(prisma: PrismaClient) {
+  // Only a database that has no User table at all counts as new. Any other failure to answer
+  // (no connection, unknown error) is read as "a teacher exists", so the token stays closed.
+  try {
+    return (await prisma.user.count({ where: { role: "TEACHER" } })) === 0;
+  } catch (error) {
+    return (error as { code?: string }).code === "P2021";
+  }
+}
+
 export async function GET(request: Request) {
-  const setupToken = normalizeSetupToken(process.env.SETUP_TOKEN);
   const url = new URL(request.url);
-  const token = normalizeSetupToken(url.searchParams.get("token"));
-  const tokenAuthorized = Boolean(setupToken) && token === setupToken;
+  // the shared client of the app: one connection pool for every route
+  const prisma = sharedPrisma;
+  const tokenAuthorized = setupTokenMatches(url.searchParams.get("token")) && (await setupTokenStillUsable(prisma));
   const teacher = tokenAuthorized ? null : await requireTeacher();
   if (!tokenAuthorized && !teacher) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "Unauthorized",
-        setupTokenConfigured: Boolean(setupToken),
-        receivedToken: Boolean(token),
-        expectedLength: setupToken.length,
-        receivedLength: token.length,
-        teacherSession: false,
-        version: "v36-teacher-setup"
-      },
-      { status: 401 }
-    );
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
   const step = url.searchParams.get("step") || "all";
   const levelParam = url.searchParams.get("level");
   const chapterParam = url.searchParams.get("chapter");
-  const prisma = new PrismaClient();
+  let generatedTeacherPassword: string | null = null;
 
   try {
     if (step === "schema" || step === "all") {
@@ -236,7 +247,7 @@ export async function GET(request: Request) {
     }
 
     if (step === "teacher") {
-      await seedTeacher(prisma);
+      generatedTeacherPassword = (await seedTeacher(prisma)).generatedPassword;
     } else if (step === "content") {
       for (const statement of contentStatements) {
         await prisma.$executeRawUnsafe(statement);
@@ -269,7 +280,7 @@ export async function GET(request: Request) {
     } else if (step === "organize-hl-s2" || step === "hl-s2-resources") {
       await organizeHlS2Content(prisma);
     } else if (step === "all") {
-      await seedInitialData(prisma);
+      generatedTeacherPassword = (await seedInitialData(prisma)).generatedPassword;
     } else if (step !== "schema") {
       return NextResponse.json(
         { ok: false, error: "Unknown setup step. Use schema, content, question-media, teacher, product, products-sl, products-hl, vod-periodic-trends, organize-hl-s31, hl-s31-resources, vod-hl-s1-part1, hl-s1-part1-resources, organize-hl-s2, hl-s2-resources, or all." },
@@ -283,12 +294,13 @@ export async function GET(request: Request) {
       level: levelParam,
       chapter: chapterParam,
       authorizedBy: teacher ? "teacher-session" : "setup-token",
-      message: `Setup step "${step}" completed.`
+      message: `Setup step "${step}" completed.`,
+      ...(generatedTeacherPassword
+        ? { generatedTeacherPassword, note: "Shown once: the teacher account was created with this password because TEACHER_PASSWORD is not set to one of its own. Sign in with it and change it on the admin page." }
+        : {})
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown setup error";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
-  } finally {
-    await prisma.$disconnect();
   }
 }

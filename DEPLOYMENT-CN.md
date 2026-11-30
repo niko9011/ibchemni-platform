@@ -29,6 +29,10 @@ TEACHER_PASSWORD="你的老师后台登录密码"
 SETUP_TOKEN="你自己设置的一串初始化密码"
 ```
 
+`SETUP_TOKEN` 至少 16 位，而且**只在还没有教师账号时有效**：教师账号一旦建立，带 token 的初始化地址就不再被接受（防止口令泄露后被用来重置教师密码）。之后的初始化步骤要先登录教师账号，再访问 `/api/setup?step=…`（不带 token）。
+
+`TEACHER_PASSWORD` 只在第一次创建教师账号时使用：至少 10 位，不能是示例里的默认值；留空则系统生成一个密码，并在初始化结果里显示一次。教师登录后可在 `/admin` 顶部修改密码。
+
 `SESSION_SECRET` 可以随便生成一长串，例如 32 位以上的随机英文数字。
 
 ## 上线后的初始化
@@ -57,7 +61,7 @@ https://你的后台网址/api/setup?token=你的SETUP_TOKEN
 
 ```text
 邮箱：ibchemistryni@163.com
-密码：TEACHER_PASSWORD 里设置的密码
+密码：TEACHER_PASSWORD 里设置的密码（留空则为初始化时显示的那一串）。登录后请在 `/admin` 顶部改成自己的密码。
 ```
 
 登录后进入：
