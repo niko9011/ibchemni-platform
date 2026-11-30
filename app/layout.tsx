@@ -44,6 +44,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         </header>
         {children}
+        <footer className="border-t border-blue/10 bg-white/80">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-semibold text-ink">IB chem Ni · IB Chemistry SL &amp; HL · IA · Exams</p>
+            <p className="flex flex-wrap gap-x-4 gap-y-1">
+              <a href="/topical" className="hover:text-ink">Topical</a>
+              <a href="/past-paper-sets" className="hover:text-ink">Past Papers</a>
+              <a href="/questions" className="hover:text-ink">Question Hub</a>
+              <a href="/ia" className="hover:text-ink">IA</a>
+              <a href="/about" className="hover:text-ink">About</a>
+              <a href="/contact" className="hover:text-ink">Contact</a>
+              <a href="/login" className="font-semibold text-blue hover:text-ink">Course Login</a>
+            </p>
+            <p>© {new Date().getFullYear()} IB chem Ni</p>
+          </div>
+        </footer>
       </body>
     </html>
   );
