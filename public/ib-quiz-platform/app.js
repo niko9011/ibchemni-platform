@@ -601,6 +601,24 @@ async function platformJson(url, options) {
   try { data = await r.json(); } catch (e) { /* non-JSON error page */ }
   return { status: r.status, data: data || {} };
 }
+/* Marks made on question images (annotate.js): kept in the signed-in student's account on this site,
+   one record per question; a visitor who is not signed in keeps the marks in the browser only. */
+window.AnnoBackend = {
+  signedIn: () => platformSignedIn,
+  async list(chapterId) {
+    const r = await platformJson("/api/quiz/annotations?chapter=" + encodeURIComponent(chapterId));
+    if (r.status === 401) platformSignedIn = false;
+    if (!(r.data && r.data.ok)) throw new Error("marks not available");
+    return r.data.marks || {};
+  },
+  async save(chapterId, qi, payload) {
+    const r = await platformJson("/api/quiz/annotations", { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chapterId, qi, t: (payload && payload.t) || Date.now(), data: (payload && payload.d) || null }) });
+    if (r.status === 401) platformSignedIn = false;
+    if (!(r.data && r.data.ok)) throw new Error("marks not saved");
+    return { t: r.data.t };
+  }
+};
 /* Attempts that could not be saved (offline, signed out meanwhile) wait here and are sent again
    on the next visit. */
 async function sendAttempt(payload) {
@@ -1183,6 +1201,8 @@ function renderQuiz() {
         ? "Answer the questions (type key results here, or work on paper). After submitting, the official mark scheme appears under each question so you can mark yourself, just like an examiner would."
         : "Answer as many as you can, then submit. Correct answers appear with each question."}</div>`}
   </main>`;
+  // pen, highlighter and notes on the question images; read-only once the set is submitted
+  if (window.Anno) window.Anno.mount(app, { chapterId: ch.id, readOnly: state.submitted || !!state.reviewOnly });
 }
 
 /* ---------- class roster (from access code) ---------- */
